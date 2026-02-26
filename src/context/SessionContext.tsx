@@ -23,17 +23,25 @@ export const SessionProvider = ({ children }: Props) => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const authStateListener = supabase.auth.onAuthStateChange(
-      async (_, session) => {
-        setSession(session);
-        setIsLoading(false);
-      }
-    );
+    // Get the current session on mount. This makes a single refresh attempt
+    // (rather than a retry loop) so stale tokens fail fast and cleanly.
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setIsLoading(false);
+    });
+
+    // Subscribe to future auth changes (sign-in, sign-out, token refresh).
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_, session) => {
+      setSession(session);
+      setIsLoading(false);
+    });
 
     return () => {
-      authStateListener.data.subscription.unsubscribe();
+      subscription.unsubscribe();
     };
-  }, [supabase]);
+  }, []); // supabase is a stable module-level singleton
 
   return (
     <SessionContext.Provider value={{ session }}>
