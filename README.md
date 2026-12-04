@@ -1,82 +1,54 @@
 # B4P Medical Supplies Database
 
-An inventory management system for tracking, organizing, and managing the lifecycle of donated medical supplies. Built for a nonprofit's warehouse operations team to replace ad-hoc spreadsheets with a single source of truth that tracks expiration, location, donation status, and audit history across thousands of SKUs.
+Inventory management app for tracking donated medical supplies at Blueprints for Pangaea, replacing spreadsheets with a searchable database covering expiration dates, warehouse locations, and donation status.
 
 **Live:** https://b4pdatabase.vercel.app
 
----
-
 ## Overview
 
-The application provides authenticated, role-aware access to a medical supplies catalog with rich metadata (lot numbers, expiration dates, pallet locations, packaging hierarchy, cost basis, and supplier links). Operators can search, filter, edit, archive, and mark items as donated; admins manage user access through a dedicated admin console.
+Operators can search, filter, edit, archive, and mark medical supplies as donated, with fields for lot numbers, expiration dates, pallet locations, packaging hierarchy (units → unit boxes → cardboard boxes → pallets), per-unit cost, weight, dimensions, and supplier links. Admins manage user access from `/admin`.
 
-### Key features
+### Features
 
-- **Inventory CRUD** with strongly-typed fields covering supply type, lot number, expiration, pallet location, packaging hierarchy (units → unit boxes → cardboard boxes → pallets), per-unit cost, weight, and dimensions.
-- **Lifecycle tabs** — active inventory, archived items, and donated items are separated into discrete views so the working set stays focused.
-- **Expiration tracking** with automatic flagging and filterable status (expired / not expired / all).
-- **Search and filtering** by free-text query and supply type.
-- **Authentication** via Supabase Auth (email/password) with rate-limit handling and session persistence.
-- **Role-based access control** — protected routes gate the dashboard, and an admin-only console manages users.
-- **Responsive UI** built on shadcn/ui + Radix primitives with light/dark theme support.
-- **Toast notifications** for every mutation so destructive actions are visible and reversible.
-
----
+- **Inventory CRUD:** Add, edit, archive, and mark items as donated with typed forms (`react-hook-form` + Zod).
+- **Lifecycle views:** Separate tabs for active, archived, and donated items, filtered server-side.
+- **Expiration tracking:** Flags expired items and filters by expired / not expired / all.
+- **Search and filtering:** Free-text search and supply-type filters.
+- **Auth and roles:** Supabase Auth (email/password) with Row-Level Security (RLS) policies in Postgres and an admin console for user management.
+- **UI:** Built with shadcn/ui, Radix primitives, Tailwind CSS, Sonner toasts, and light/dark mode.
 
 ## Tech stack
 
-| Layer | Choice | Why |
-|---|---|---|
-| Framework | React 18 + Vite 6 | Fast HMR, modern build pipeline, minimal config |
-| Language | TypeScript (strict) | Compile-time guarantees on a data-heavy schema |
-| Styling | Tailwind CSS v4 | Utility-first, zero-runtime, consistent design tokens |
-| Components | shadcn/ui + Radix UI | Accessible primitives, owned source, no vendor lock-in |
-| Routing | React Router v7 | Nested routes with layout providers |
-| Forms | react-hook-form + Zod | Schema-first validation, minimal re-renders |
-| Backend | Supabase (Postgres + Auth + RLS) | Managed Postgres with row-level security and JWT auth |
-| Notifications | Sonner | Lightweight toast system |
-| Hosting | Vercel | Zero-config deploys with preview URLs per branch |
+- **Frontend:** React 18, Vite 6, TypeScript (strict), Tailwind CSS v4, shadcn/ui + Radix UI, React Router v7, react-hook-form + Zod, Sonner
+- **Backend:** Supabase (PostgreSQL, Auth, Row-Level Security)
+- **Hosting:** Vercel
 
----
+## Project layout
 
-## Architecture
-
-```
+```text
 src/
-├── pages/              # Route-level views (Auth, MedicalSupplies, AdminUsers, 404)
+├── pages/              # Route views (Auth, MedicalSupplies, AdminUsers, 404)
 ├── components/
-│   ├── layout/         # Shell, navigation, theme toggle
-│   ├── ui/             # shadcn primitives (button, dialog, table, ...)
+│   ├── layout/         # App shell, navigation, theme toggle
+│   ├── ui/             # shadcn/ui components
 │   └── login-form.tsx
 ├── context/
-│   └── SessionContext.tsx   # Auth state + Supabase session subscription
+│   └── SessionContext.tsx   # Single auth subscription shared across the app
 ├── router/
 │   ├── index.tsx              # Route definitions
-│   └── AuthProtectedRoute.tsx # Redirect guard for authenticated routes
-├── supabase/index.ts   # Typed Supabase client singleton
-├── hooks/              # Reusable hooks (theme, mobile, etc.)
-├── lib/                # Utilities (cn, formatters)
-├── config.ts           # Env var validation (fails fast on missing config)
+│   └── AuthProtectedRoute.tsx # Redirects unauthenticated users to login
+├── supabase/index.ts   # Typed Supabase client
+├── hooks/              # Theme and viewport hooks
+├── lib/                # Utility helpers and formatters
+├── config.ts           # Validates required env vars on startup
 └── Providers.tsx       # Top-level providers (theme, session, toaster)
 ```
 
-### Design decisions
+Authorization is enforced by Supabase RLS policies on the database; `AuthProtectedRoute` only handles client-side redirects. `config.ts` validates the Supabase env vars at module load so missing configuration fails immediately on boot.
 
-- **Single source of truth for session state.** `SessionContext` subscribes to `supabase.auth.onAuthStateChange` once at the provider level so every consumer reads from one stream — no duplicate listeners, no race conditions on logout.
-- **Fail-fast configuration.** `config.ts` throws synchronously at module load if Supabase env vars are missing, surfacing misconfiguration during boot rather than at the first network call.
-- **Server-side authorization.** Auth is enforced in Supabase via row-level security policies. The client guard (`AuthProtectedRoute`) is a UX convenience — it redirects unauthenticated users — not the security boundary.
-- **Tab-based lifecycle separation.** Active / archived / donated items are filtered server-side and rendered in distinct tabs, keeping payloads small and the active working set unambiguous.
+## Local setup
 
----
-
-## Getting started
-
-### Prerequisites
-
-- Node.js 18+
-- A Supabase project ([supabase.com](https://supabase.com))
-
-### Setup
+Requires Node.js 18+ and a [Supabase](https://supabase.com) project.
 
 ```bash
 git clone https://github.com/njiedev/b4pdatabase.git
@@ -84,53 +56,40 @@ cd b4pdatabase
 npm install
 ```
 
-Create a `.env` file in the project root:
+Create a `.env` file in the project root (both variables are required):
 
 ```env
 VITE_SUPABASE_URL=https://<your-project>.supabase.co
 VITE_SUPABASE_ANON_KEY=<your-anon-key>
 ```
 
-Both variables are required — the app will refuse to boot without them.
-
 ### Scripts
 
 | Command | Description |
 |---|---|
-| `npm run dev` | Start the Vite dev server with HMR |
-| `npm run build` | Type-check (`tsc`) then produce a production bundle |
-| `npm run preview` | Serve the production build locally |
-| `npm run lint` | Lint with ESLint (zero warnings allowed) |
+| `npm run dev` | Start Vite dev server |
+| `npm run build` | Run `tsc` and build production bundle |
+| `npm run preview` | Serve production build locally |
+| `npm run lint` | Run ESLint |
 
 ### Supabase schema
 
-The application expects a `medical_supplies` table and a `profiles` table (for admin role flags). RLS policies should restrict reads/writes to authenticated users, with admin-only policies on the profiles table for user management. See `src/pages/MedicalSuppliesPage.tsx` for the canonical field shape.
-
----
+Expects a `medical_supplies` table and a `profiles` table (storing admin role flags). Configure RLS policies to restrict reads and writes to authenticated users, with admin-only access on `profiles` for user management. See `src/pages/MedicalSuppliesPage.tsx` for the column schema.
 
 ## Deployment
 
-The app is deployed on Vercel. `vercel.json` configures SPA fallback routing so client-side routes resolve correctly on hard refresh. Pushes to `main` deploy to production; every other branch produces a preview URL.
+Deployed on Vercel (`vercel.json` handles SPA fallback routing on refresh). Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Vercel project settings.
 
-Required Vercel environment variables:
-
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
-
----
-
-## Roadmap
+## Planned work
 
 - [ ] Image uploads per SKU (Supabase Storage)
-- [ ] Excel / CSV import + export
+- [ ] Excel / CSV import and export
 - [ ] Custom domain
 - [ ] Barcode scanning for pallet check-in
 - [ ] Invite-only registration
 
 See `to do.md` for the working list.
 
----
-
 ## License
 
-MIT — see [LICENSE.MD](./LICENSE.MD).
+MIT. See [LICENSE.MD](./LICENSE.MD).
